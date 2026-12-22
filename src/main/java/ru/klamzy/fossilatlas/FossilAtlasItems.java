@@ -12,15 +12,9 @@ public final class FossilAtlasItems {
             new Item(new Item.Settings().maxCount(1))
     );
 
-    public static final Item PHOTO_PAPER = Registry.register(
-            Registries.ITEM,
-            new Identifier(FossilAtlas.MOD_ID, "photo_paper"),
-            new Item(new Item.Settings())
-    );
-
     private FossilAtlasItems() {}
 
     public static void register() {
-        // Referencing the fields triggers their registration.
+        // Referencing the field triggers registration.
     }
 }
