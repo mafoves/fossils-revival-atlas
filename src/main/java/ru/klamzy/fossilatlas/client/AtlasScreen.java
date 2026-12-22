@@ -99,7 +99,7 @@ public final class AtlasScreen extends Screen {
         int found = client == null ? 0 : AtlasDiscovery.getDiscovered(client).size();
         text(ctx, "Открыто: " + found + " / " + creatureIds().size(), left + 14, top + h - 18, 0xFF9EA4AD);
         if (page == 4) {
-            text(ctx, "Фотографируй динозавров камерой, держа фотобумагу в инвентаре",
+            text(ctx, "Для съёмки нужна обычная бумага из Minecraft",
                     left + 210, top + h - 18, 0xFF9EA4AD);
         }
         super.render(ctx, mouseX, mouseY, delta);
@@ -177,7 +177,10 @@ public final class AtlasScreen extends Screen {
                         .rotateZ((float) Math.PI)
                         .rotateY(previewYaw)
                         .rotateX(previewPitch);
-                InventoryScreen.drawEntity(ctx, x, y, size, rotation, null, preview);
+                float entityHeight = Math.max(1.0F, preview.getHeight());
+                int adaptiveScale = Math.round(Math.max(18.0F,
+                        Math.min(38.0F, 52.0F / entityHeight)));
+                InventoryScreen.drawEntity(ctx, x, y, adaptiveScale, rotation, null, preview);
             } catch (RuntimeException exception) {
                 text(ctx, "Модель недоступна", x - 42, y - size - 4, 0xFF9EA4AD);
             }
@@ -225,7 +228,7 @@ public final class AtlasScreen extends Screen {
 
         if (photos.isEmpty()) {
             text(ctx, "Снимков пока нет", left + 21, startY + 5, 0xFFADB3BB);
-            text(ctx, "Возьми фотоаппарат и фотобумагу,", left + 198, top + 124, 0xFFD0D4DA);
+            text(ctx, "Возьми фотоаппарат и обычную бумагу,", left + 198, top + 124, 0xFFD0D4DA);
             text(ctx, "затем нажми ПКМ по динозавру.", left + 198, top + 140, 0xFFD0D4DA);
             text(ctx, "Снимки сохраняются в галерею автоматически.", left + 198, top + 170, 0xFF9EA4AD);
             return;
