@@ -172,7 +172,7 @@ public final class FossilAtlasClient implements ClientModInitializer {
 
         Box searchArea = client.player.getBoundingBox()
                 .stretch(direction.multiply(FossilAtlas.PHOTO_DISTANCE))
-                .expand(1.0);
+                .expand(1.5);
 
         LivingEntity bestTarget = null;
         double bestDistance = Double.MAX_VALUE;
@@ -182,7 +182,7 @@ public final class FossilAtlasClient implements ClientModInitializer {
                 continue;
             }
 
-            Optional<Vec3d> hit = entity.getBoundingBox().expand(0.25).raycast(start, end);
+            Optional<Vec3d> hit = entity.getBoundingBox().expand(0.5).raycast(start, end);
             if (hit.isEmpty()) continue;
 
             double distance = start.squaredDistanceTo(hit.get());
