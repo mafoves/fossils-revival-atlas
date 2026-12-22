@@ -173,6 +173,12 @@ public final class AtlasScreen extends Screen {
         }
         if (preview != null) {
             try {
+                // Keep animated modded renderers in step with the live client world.
+                if (client.player != null) {
+                    preview.age = client.player.age;
+                }
+                preview.setInvisible(false);
+
                 Quaternionf rotation = new Quaternionf()
                         .rotateZ((float) Math.PI)
                         .rotateY(previewYaw)
