@@ -1,14 +1,13 @@
 package ru.klamzy.fossilatlas;
 
 import net.minecraft.item.Item;
-import net.minecraft.item.SpyglassItem;
 
 /**
- * Camera body with vanilla spyglass use behaviour:
- * holding right mouse zooms in and shows the spyglass scope.
+ * A normal held camera item. Zoom is handled by the client FOV/scope overlay,
+ * not SpyglassItem's special hand renderer, so the custom camera model remains visible.
  */
-public final class CameraItem extends SpyglassItem {
-    public CameraItem(Item.Settings settings) {
+public final class CameraItem extends Item {
+    public CameraItem(Settings settings) {
         super(settings);
     }
 }

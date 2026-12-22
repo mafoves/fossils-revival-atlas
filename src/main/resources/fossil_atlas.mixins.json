@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "ru.klamzy.fossilatlas.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "fossil_atlas.refmap.json",
+  "client": [
+    "GameRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
