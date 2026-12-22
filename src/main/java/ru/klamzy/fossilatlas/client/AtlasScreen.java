@@ -27,9 +27,6 @@ import java.util.Set;
 public final class AtlasScreen extends Screen {
     private static final int PANEL_W = 650;
     private static final int PANEL_H = 390;
-    private static final int QUEST_W = 352;
-    private static final int QUEST_H = 166;
-    private static final int QUEST_TOP = 8;
     private static final int ROW_H = 18;
     private static final String[] TABS = {"Существа", "Открытия", "Выращивание", "Рецепты", "Фотографии"};
 
@@ -54,10 +51,7 @@ public final class AtlasScreen extends Screen {
     @Override
     protected void init() {
         left = (width - Math.min(PANEL_W, width - 18)) / 2;
-        int contentTop = QUEST_TOP + QUEST_H + 8;
-        int availableHeight = Math.max(180, height - contentTop - 8);
-        int actualPanelHeight = Math.min(PANEL_H, availableHeight);
-        top = contentTop + (availableHeight - actualPanelHeight) / 2;
+        top = (height - Math.min(PANEL_H, height - 18)) / 2;
         search = new TextFieldWidget(textRenderer, left + 13, top + 81, 146, 19, Text.literal("Поиск"));
         search.setMaxLength(48);
         search.setPlaceholder(Text.literal("Поиск..."));
@@ -66,10 +60,7 @@ public final class AtlasScreen extends Screen {
     }
 
     private int panelW() { return Math.min(PANEL_W, width - 18); }
-    private int panelH() {
-        int contentTop = QUEST_TOP + QUEST_H + 8;
-        return Math.min(PANEL_H, Math.max(180, height - contentTop - 8));
-    }
+    private int panelH() { return Math.min(PANEL_H, height - 18); }
     private int tabWidth() { return Math.max(72, (panelW() - 24 - (TABS.length - 1) * 5) / TABS.length); }
     private int tabX(int index) { return left + 12 + index * (tabWidth() + 5); }
     public boolean isSearchFocused() { return search != null && search.isFocused(); }
@@ -112,32 +103,7 @@ public final class AtlasScreen extends Screen {
             text(ctx, "Удерживай ПКМ для зума · C — снимок на расстоянии до 20 блоков",
                     left + 210, top + h - 18, 0xFF9EA4AD);
         }
-        renderQuestPanel(ctx);
         super.render(ctx, mouseX, mouseY, delta);
-    }
-
-    private void renderQuestPanel(DrawContext ctx) {
-        int x = (width - QUEST_W) / 2;
-        int y = QUEST_TOP;
-        fillRoundedRect(ctx, x - 2, y - 2, QUEST_W + 4, QUEST_H + 4, 7, 0xD0000000);
-        fillRoundedRect(ctx, x, y, QUEST_W, QUEST_H, 5, 0xFF171A1F);
-        fillRoundedTopRect(ctx, x + 1, y + 1, QUEST_W - 2, 31, 5, 0xFF242A32);
-        fillRoundedTopRect(ctx, x, y, QUEST_W, 7, 5, 0xFFB88A4A);
-        text(ctx, "ПОЛЕВЫЕ ЗАДАНИЯ", x + 12, y + 10, 0xFFF0D7AE);
-
-        List<AtlasQuests.Task> tasks = AtlasQuests.getTasks(client);
-        int completed = AtlasQuests.completedCount(client);
-        text(ctx, "Выполнено: " + completed + " / " + tasks.size(),
-                x + QUEST_W - 105, y + 10, 0xFFBFC4CB);
-
-        int rowY = y + 43;
-        for (AtlasQuests.Task task : tasks) {
-            int color = task.completed() ? 0xFF9DC18E : 0xFFD0D4DA;
-            String marker = task.completed() ? "✓" : "□";
-            text(ctx, marker, x + 14, rowY, task.completed() ? 0xFF9DC18E : 0xFFC9AD82);
-            text(ctx, task.title(), x + 31, rowY, color);
-            rowY += 27;
-        }
     }
 
     private void fillRoundedRect(DrawContext ctx, int x, int y, int w, int h, int radius, int color) {
