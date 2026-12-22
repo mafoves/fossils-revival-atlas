@@ -4,13 +4,21 @@
   "version": "${version}",
   "name": "Fossil Atlas",
   "description": "Русскоязычная энциклопедия, коллекция и фотоаппарат для Fossils and Archeology: Revival.",
-  "authors": ["Klamzy"],
-  "contact": { "sources": "https://github.com/mafoves/fossils-revival-atlas" },
+  "authors": [
+    "Klamzy"
+  ],
+  "contact": {
+    "sources": "https://github.com/mafoves/fossils-revival-atlas"
+  },
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
-    "main": ["ru.klamzy.fossilatlas.FossilAtlas"],
-    "client": ["ru.klamzy.fossilatlas.client.FossilAtlasClient"]
+    "main": [
+      "ru.klamzy.fossilatlas.FossilAtlas"
+    ],
+    "client": [
+      "ru.klamzy.fossilatlas.client.FossilAtlasClient"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.16.0",
@@ -18,5 +26,8 @@
     "java": ">=17",
     "fabric-api": "*",
     "fossil": ">=9.3.4.0"
-  }
+  },
+  "mixins": [
+    "fossil_atlas.mixins.json"
+  ]
 }
