@@ -44,6 +44,9 @@ public final class FossilAtlasClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             AtlasDiscovery.scanNearby(client);
+            if (client.player != null && client.player.age % 20 == 0) {
+                AtlasQuests.scan(client);
+            }
 
             while (atlasKey.wasPressed()) {
                 if (client.currentScreen instanceof AtlasScreen screen) {
@@ -126,6 +129,7 @@ public final class FossilAtlasClient implements ClientModInitializer {
             return;
         }
 
+        AtlasQuests.onPhotoTaken(client);
         ClientPlayNetworking.send(FossilAtlas.TAKE_PHOTO_PACKET,
                 PacketByteBufs.create().writeVarInt(target.getId()));
 
