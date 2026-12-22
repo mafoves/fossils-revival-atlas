@@ -9,7 +9,7 @@ import java.util.List;
 /** Compact, always-on quest tracker rendered as part of the ordinary game HUD. */
 public final class AtlasQuestHud {
     private static final int PANEL_WIDTH = 190;
-    private static final int PANEL_HEIGHT = 76;
+    private static final int PANEL_HEIGHT = 38;
     private static final int TOP = 8;
     private static final int CORNER_RADIUS = 5;
 
@@ -28,31 +28,26 @@ public final class AtlasQuestHud {
                 CORNER_RADIUS + 2, 0xA8000000);
         fillRounded(context, x, y, PANEL_WIDTH, PANEL_HEIGHT,
                 CORNER_RADIUS, 0xD8171A1F);
-        fillRoundedTop(context, x + 1, y + 1, PANEL_WIDTH - 2, 19,
+        fillRoundedTop(context, x + 1, y + 1, PANEL_WIDTH - 2, 17,
                 CORNER_RADIUS, 0xE8242A32);
         fillRoundedTop(context, x, y, PANEL_WIDTH, 5,
                 CORNER_RADIUS, 0xFFD0A36A);
 
-        drawText(context, client, "ПОЛЕВЫЕ ЗАДАНИЯ", x + 8, y + 6, 0xFFF0D7AE);
+        drawText(context, client, "ПОЛЕВЫЕ ЗАДАНИЯ", x + 8, y + 5, 0xFFF0D7AE);
         int completed = AtlasQuests.completedCount(client);
         String progress = completed + "/" + tasks.size();
         int progressX = x + PANEL_WIDTH - client.textRenderer.getWidth(progress) - 8;
-        drawText(context, client, progress, progressX, y + 6, 0xFFBFC4CB);
+        drawText(context, client, progress, progressX, y + 5, 0xFFBFC4CB);
 
-        int rowY = y + 22;
-        for (AtlasQuests.Task task : tasks) {
-            int color = task.completed() ? 0xFF9DC18E : 0xFFD0D4DA;
-            String marker = task.completed() ? "✓" : "·";
-            drawText(context, client, marker, x + 8, rowY,
-                    task.completed() ? 0xFF9DC18E : 0xFFC9AD82);
-            String label = task.title();
-            int maxTextWidth = PANEL_WIDTH - 29;
-            while (client.textRenderer.getWidth(label) > maxTextWidth && label.length() > 3) {
-                label = label.substring(0, label.length() - 2) + "…";
-            }
-            drawText(context, client, label, x + 20, rowY, color);
-            rowY += 12;
+        AtlasQuests.Task next = tasks.stream().filter(task -> !task.completed())
+                .findFirst().orElse(null);
+        String objective = next == null ? "Все задания выполнены" : next.title();
+        int maxTextWidth = PANEL_WIDTH - 16;
+        while (client.textRenderer.getWidth(objective) > maxTextWidth && objective.length() > 3) {
+            objective = objective.substring(0, objective.length() - 2) + "…";
         }
+        drawText(context, client, objective, x + 8, y + 21,
+                next == null ? 0xFF9DC18E : 0xFFD0D4DA);
     }
 
     private static void drawText(DrawContext context, MinecraftClient client,
