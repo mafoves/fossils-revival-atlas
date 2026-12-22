@@ -115,19 +115,20 @@ public final class PhotoGallery {
     }
 
     public static String label(Path photo) {
-        String species = readSpecies(photo);
-        if (species != null) return species;
+        Identifier species = speciesId(photo);
+        if (species != null) return speciesName(species);
         String name = photo.getFileName().toString();
         return name.startsWith(PREFIX) ? name.substring(PREFIX.length()).replace(".png", "") : name;
     }
 
-    private static String readSpecies(Path photo) {
+    /** Returns the exact entity registry ID saved beside a photograph. */
+    public static Identifier speciesId(Path photo) {
+        if (photo == null) return null;
         try {
             Path metadata = speciesFile(photo);
             if (!Files.isRegularFile(metadata)) return null;
             Identifier id = Identifier.tryParse(Files.readString(metadata, StandardCharsets.UTF_8).trim());
-            if (id == null || !"fossil".equals(id.getNamespace())) return null;
-            return speciesName(id);
+            return id != null && "fossil".equals(id.getNamespace()) ? id : null;
         } catch (IOException | RuntimeException exception) {
             LOGGER.warn("Не удалось прочитать определение вида фотографии {}", photo, exception);
             return null;
