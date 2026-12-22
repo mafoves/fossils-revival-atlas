@@ -19,13 +19,19 @@ public final class FossilAtlasClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         KeyBinding atlasKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.fossil_atlas.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, "category.fossil_atlas"));
+                "key.fossil_atlas.open",
+                InputUtil.Type.KEYSYM,
+                GLFW.GLFW_KEY_J,
+                "category.fossil_atlas"
+        ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             AtlasDiscovery.scanNearby(client);
             while (atlasKey.wasPressed()) {
                 if (client.currentScreen instanceof AtlasScreen screen) {
-                    if (!screen.isSearchFocused()) client.setScreen(null);
+                    if (!screen.isSearchFocused()) {
+                        client.setScreen(null);
+                    }
                 } else if (client.currentScreen == null) {
                     client.setScreen(new AtlasScreen());
                 }
