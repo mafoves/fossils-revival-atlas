@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "fossil_atlas",
+  "version": "${version}",
+  "name": "Fossil Atlas",
+  "description": "Русскоязычная энциклопедия и коллекция доисторических существ для Fossils and Archeology: Revival.",
+  "authors": ["Klamzy"],
+  "contact": { "sources": "https://github.com/mafoves/fossils-revival-atlas" },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["ru.klamzy.fossilatlas.client.FossilAtlasClient"] },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.20.1",
+    "java": ">=17",
+    "fabric-api": "*",
+    "fossil": ">=9.3.4.0"
+  }
+}
