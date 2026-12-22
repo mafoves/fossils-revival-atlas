@@ -23,7 +23,7 @@ public abstract class GameRendererMixin {
     ) {
         // Do not change the separate projection used to render the item in the hand.
         if (changingFov && CameraZoomState.isZooming()) {
-            cir.setReturnValue(cir.getReturnValue() * 0.28);
+            cir.setReturnValue(cir.getReturnValue() * CameraZoomState.getFovMultiplier());
         }
     }
 }

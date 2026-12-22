@@ -12,7 +12,6 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Box;
@@ -27,8 +26,6 @@ import java.util.Optional;
 public final class FossilAtlasClient implements ClientModInitializer {
     public static final String FOSSIL_NAMESPACE = "fossil";
     private static final long PHOTO_COOLDOWN_MS = 650L;
-    private static final Identifier SPYGLASS_SCOPE =
-            new Identifier("minecraft", "textures/misc/spyglass_scope.png");
     private static long lastPhotoTime;
 
     @Override
@@ -66,13 +63,13 @@ public final class FossilAtlasClient implements ClientModInitializer {
                     && (client.player.getMainHandStack().isOf(FossilAtlasItems.CAMERA)
                     || client.player.getOffHandStack().isOf(FossilAtlasItems.CAMERA));
 
-            if (!focused) {
-                CameraZoomState.setRightMouseDown(false);
-            }
+            boolean rightMouseDown = focused
+                    && GLFW.glfwGetMouseButton(client.getWindow().getHandle(),
+                    GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
+            CameraZoomState.setRightMouseDown(rightMouseDown);
 
             CameraZoomState.setZooming(
-                    focused && CameraZoomState.isRightMouseDown()
-                            && hasCamera && client.currentScreen == null
+                    focused && rightMouseDown && hasCamera && client.currentScreen == null
             );
         });
 
@@ -89,13 +86,19 @@ public final class FossilAtlasClient implements ClientModInitializer {
 
             if (!CameraZoomState.isZooming()) return;
 
-            int width = drawContext.getScaledWindowWidth();
-            int height = drawContext.getScaledWindowHeight();
-            drawContext.drawTexture(
-                    SPYGLASS_SCOPE,
-                    0, 0, width, height,
-                    0.0F, 0.0F, 256, 256, 256, 256
-            );
+            int centerX = drawContext.getScaledWindowWidth() / 2;
+            int centerY = drawContext.getScaledWindowHeight() / 2;
+            int color = 0xE6F0D8B8;
+            // Small focus brackets stay sharp at any GUI scale; no stretched
+            // 256px spyglass texture is drawn over the entire game view.
+            drawContext.fill(centerX - 13, centerY - 13, centerX - 5, centerY - 12, color);
+            drawContext.fill(centerX - 13, centerY - 13, centerX - 12, centerY - 5, color);
+            drawContext.fill(centerX + 5, centerY - 13, centerX + 13, centerY - 12, color);
+            drawContext.fill(centerX + 12, centerY - 13, centerX + 13, centerY - 5, color);
+            drawContext.fill(centerX - 13, centerY + 12, centerX - 5, centerY + 13, color);
+            drawContext.fill(centerX - 13, centerY + 5, centerX - 12, centerY + 13, color);
+            drawContext.fill(centerX + 5, centerY + 12, centerX + 13, centerY + 13, color);
+            drawContext.fill(centerX + 12, centerY + 5, centerX + 13, centerY + 13, color);
         });
     }
 
@@ -169,7 +172,7 @@ public final class FossilAtlasClient implements ClientModInitializer {
 
         Box searchArea = client.player.getBoundingBox()
                 .stretch(direction.multiply(FossilAtlas.PHOTO_DISTANCE))
-                .expand(1.0);
+                .expand(1.5);
 
         LivingEntity bestTarget = null;
         double bestDistance = Double.MAX_VALUE;
@@ -179,7 +182,7 @@ public final class FossilAtlasClient implements ClientModInitializer {
                 continue;
             }
 
-            Optional<Vec3d> hit = entity.getBoundingBox().expand(0.25).raycast(start, end);
+            Optional<Vec3d> hit = entity.getBoundingBox().expand(0.5).raycast(start, end);
             if (hit.isEmpty()) continue;
 
             double distance = start.squaredDistanceTo(hit.get());
