@@ -141,7 +141,7 @@ public final class AtlasScreen extends Screen {
         text(ctx, recipePage ? "РЕЦЕПТЫ FOSSIL" : page == 1 ? "МОЯ КОЛЛЕКЦИЯ" : "КАТАЛОГ ВИДОВ",
                 left + 15, top + 69, 0xFFC9AD82);
 
-        List<Identifier> entries = recipePage ? recipes() : species();
+        List<Identifier> entries = new ArrayList<>(recipePage ? recipes() : species());
         filter(entries);
         int startY = top + 105;
         int available = Math.max(1, (panelH - 142) / ROW_H);
