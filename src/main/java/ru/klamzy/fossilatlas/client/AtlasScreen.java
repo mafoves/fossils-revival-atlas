@@ -315,7 +315,6 @@ public final class AtlasScreen extends Screen {
         ctx.fill(x + 1, y + 1, x + 21, y + 21, 0xFF3A414A);
         if (!stack.isEmpty()) ctx.drawItem(stack, x + 3, y + 3);
     }
-    }
 
     private void renderGallery(DrawContext ctx, int w, int h) {
         ctx.fill(left + 12, top + 74, left + 164, top + h - 28, 0xFF222830);
