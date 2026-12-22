@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PI"
+  ],
+  "key": {
+    "P": { "item": "minecraft:paper" },
+    "I": { "item": "minecraft:glow_ink_sac" }
+  },
+  "result": {
+    "item": "fossil_atlas:photo_paper",
+    "count": 4
+  }
+}

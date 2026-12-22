@@ -14,7 +14,9 @@ import net.minecraft.recipe.Recipe;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import org.joml.Quaternionf;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -22,10 +24,10 @@ import java.util.Locale;
 import java.util.Set;
 
 public final class AtlasScreen extends Screen {
-    private static final int PANEL_W = 510;
-    private static final int PANEL_H = 340;
+    private static final int PANEL_W = 650;
+    private static final int PANEL_H = 390;
     private static final int ROW_H = 18;
-    private static final String[] TABS = {"Существа", "Открытия", "Выращивание", "Рецепты"};
+    private static final String[] TABS = {"Существа", "Открытия", "Выращивание", "Рецепты", "Фотографии"};
 
     private int page;
     private int scroll;
@@ -36,6 +38,10 @@ public final class AtlasScreen extends Screen {
     private Identifier previewId;
     private LivingEntity preview;
     private TextFieldWidget search;
+    private Path selectedPhoto;
+    private boolean draggingPreview;
+    private float previewYaw;
+    private float previewPitch;
 
     public AtlasScreen() {
         super(Text.literal("Fossil Atlas"));
@@ -54,6 +60,8 @@ public final class AtlasScreen extends Screen {
 
     private int panelW() { return Math.min(PANEL_W, width - 18); }
     private int panelH() { return Math.min(PANEL_H, height - 18); }
+    private int tabWidth() { return Math.max(72, (panelW() - 24 - (TABS.length - 1) * 5) / TABS.length); }
+    private int tabX(int index) { return left + 12 + index * (tabWidth() + 5); }
     public boolean isSearchFocused() { return search != null && search.isFocused(); }
 
     @Override
@@ -69,26 +77,31 @@ public final class AtlasScreen extends Screen {
         text(ctx, "J / ESC", left + w - 58, top + 13, 0xFFD0B184);
 
         for (int i = 0; i < TABS.length; i++) {
-            int x = left + 12 + i * 117;
+            int x = tabX(i);
             boolean active = page == i;
-            ctx.fill(x, top + 42, x + 112, top + 68, active ? 0xFF5A4630 : 0xFF292F37);
-            ctx.fill(x, top + 66, x + 112, top + 68, active ? 0xFFD0A36A : 0xFF454C55);
-            ctx.drawCenteredTextWithShadow(textRenderer, TABS[i], x + 56, top + 51,
+            ctx.fill(x, top + 42, x + tabWidth(), top + 68, active ? 0xFF5A4630 : 0xFF292F37);
+            ctx.fill(x, top + 66, x + tabWidth(), top + 68, active ? 0xFFD0A36A : 0xFF454C55);
+            ctx.drawCenteredTextWithShadow(textRenderer, TABS[i], x + tabWidth() / 2, top + 51,
                     active ? 0xFFFFE6BE : 0xFFBFC4CB);
         }
 
+        search.setVisible(page != 2 && page != 4);
         if (page == 2) {
-            search.setVisible(false);
             renderGrowth(ctx, w, h);
+        } else if (page == 4) {
+            renderGallery(ctx, w, h);
         } else {
-            search.setVisible(true);
             renderList(ctx, mouseX, mouseY, h);
             if (page == 3) renderRecipe(ctx, w, h);
-            else renderCreature(ctx, mouseX, mouseY, w, h);
+            else renderCreature(ctx, w, h);
         }
 
         int found = client == null ? 0 : AtlasDiscovery.getDiscovered(client).size();
         text(ctx, "Открыто: " + found + " / " + creatureIds().size(), left + 14, top + h - 18, 0xFF9EA4AD);
+        if (page == 4) {
+            text(ctx, "Фотографируй динозавров камерой, держа фотобумагу в инвентаре",
+                    left + 210, top + h - 18, 0xFF9EA4AD);
+        }
         super.render(ctx, mouseX, mouseY, delta);
     }
 
@@ -99,11 +112,7 @@ public final class AtlasScreen extends Screen {
                 left + 15, top + 69, 0xFFC9AD82);
 
         List<Identifier> entries = recipePage ? recipes() : species();
-        String query = search.getText().toLowerCase(Locale.ROOT).trim();
-        if (!query.isEmpty()) entries = entries.stream()
-                .filter(id -> id.getPath().toLowerCase(Locale.ROOT).contains(query)
-                        || name(id).toLowerCase(Locale.ROOT).contains(query)).toList();
-
+        filter(entries);
         int startY = top + 105;
         int available = Math.max(1, (panelH - 142) / ROW_H);
         int maxScroll = Math.max(0, entries.size() - available);
@@ -125,38 +134,50 @@ public final class AtlasScreen extends Screen {
         }
     }
 
-    private void renderCreature(DrawContext ctx, int mouseX, int mouseY, int w, int h) {
+    private void renderCreature(DrawContext ctx, int w, int h) {
         ctx.fill(left + 174, top + 74, left + w - 12, top + h - 28, 0xFF222830);
         if (selectedCreature == null) {
             text(ctx, "В реестре fossil не найдены существа.", left + 190, top + 96, 0xFFADB3BB);
             return;
         }
-        EntityType<?> type = Registries.ENTITY_TYPE.get(selectedCreature);
         boolean discovered = AtlasDiscovery.isDiscovered(client, selectedCreature);
         text(ctx, name(selectedCreature), left + 188, top + 88, 0xFFF0D7AE);
         text(ctx, discovered ? "◆ ВИД ОТКРЫТ" : "◇ ЕЩЁ НЕ ИЗУЧЕН",
                 left + 188, top + 107, discovered ? 0xFF9DC18E : 0xFFC7A56D);
-        int textW = Math.max(110, w - 330);
-        text(ctx, "ОПИСАНИЕ", left + 188, top + 135, 0xFFC9AD82);
-        wrapped(ctx, description(selectedCreature), left + 188, top + 151, textW, 62, 0xFFD0D4DA);
-        text(ctx, "ПОВЕДЕНИЕ", left + 188, top + 216, 0xFFC9AD82);
-        wrapped(ctx, behaviour(selectedCreature), left + 188, top + 232, textW, 48, 0xFFD0D4DA);
-        drawPreview(ctx, left + w - 83, top + h - 78, 64, mouseX, mouseY);
-        text(ctx, "ID: " + selectedCreature, left + 188, top + h - 42, 0xFF858D98);
+        text(ctx, "ХАРАКТЕРИСТИКИ", left + 188, top + 129, 0xFFC9AD82);
+
+        int textW = Math.max(170, w - 322);
+        int y = top + 146;
+        for (String line : CreatureStats.lines(selectedCreature)) {
+            wrapped(ctx, line, left + 188, y, textW, 14, 0xFFD0D4DA);
+            y += 14;
+            if (y > top + h - 100) break;
+        }
+        text(ctx, "О ВИДЕ", left + 188, top + h - 91, 0xFFC9AD82);
+        wrapped(ctx, description(selectedCreature), left + 188, top + h - 75, textW, 38, 0xFFD0D4DA);
+        drawPreview(ctx, left + w - 91, top + h - 77, 70);
+        text(ctx, "Зажми ЛКМ и двигай мышь, чтобы вращать модель",
+                left + w - 220, top + h - 39, 0xFF858D98);
     }
 
-    private void drawPreview(DrawContext ctx, int x, int y, int size, int mouseX, int mouseY) {
+    private void drawPreview(DrawContext ctx, int x, int y, int size) {
         if (client == null || client.world == null || selectedCreature == null) return;
         if (!selectedCreature.equals(previewId)) {
             previewId = selectedCreature;
             preview = null;
+            previewYaw = 0;
+            previewPitch = 0;
             EntityType<?> type = Registries.ENTITY_TYPE.get(selectedCreature);
             Entity entity = type == null ? null : type.create(client.world);
             if (entity instanceof LivingEntity living) preview = living;
         }
         if (preview != null) {
             try {
-                InventoryScreen.drawEntity(ctx, x, y, size, mouseX - x, mouseY - y, preview);
+                Quaternionf rotation = new Quaternionf()
+                        .rotateZ((float) Math.PI)
+                        .rotateY(previewYaw)
+                        .rotateX(previewPitch);
+                InventoryScreen.drawEntity(ctx, x, y, size, rotation, null, preview);
             } catch (RuntimeException exception) {
                 text(ctx, "Модель недоступна", x - 42, y - size - 4, 0xFF9EA4AD);
             }
@@ -186,6 +207,65 @@ public final class AtlasScreen extends Screen {
             y += 16;
             if (y > top + h - 42) break;
         }
+    }
+
+    private void renderGallery(DrawContext ctx, int w, int h) {
+        ctx.fill(left + 12, top + 74, left + 164, top + h - 28, 0xFF222830);
+        ctx.fill(left + 174, top + 74, left + w - 12, top + h - 28, 0xFF222830);
+        text(ctx, "МОИ ФОТОГРАФИИ", left + 15, top + 69, 0xFFC9AD82);
+
+        List<Path> photos = PhotoGallery.getPhotos(client);
+        int startY = top + 105;
+        int available = Math.max(1, (h - 142) / ROW_H);
+        int maxScroll = Math.max(0, photos.size() - available);
+        scroll = Math.min(scroll, maxScroll);
+        if (selectedPhoto == null || !photos.contains(selectedPhoto)) {
+            selectedPhoto = photos.isEmpty() ? null : photos.get(0);
+        }
+
+        if (photos.isEmpty()) {
+            text(ctx, "Снимков пока нет", left + 21, startY + 5, 0xFFADB3BB);
+            text(ctx, "Возьми фотоаппарат и фотобумагу,", left + 198, top + 124, 0xFFD0D4DA);
+            text(ctx, "затем нажми ПКМ по динозавру.", left + 198, top + 140, 0xFFD0D4DA);
+            text(ctx, "Снимки сохраняются в галерею автоматически.", left + 198, top + 170, 0xFF9EA4AD);
+            return;
+        }
+
+        for (int row = 0; row < available && row + scroll < photos.size(); row++) {
+            Path path = photos.get(row + scroll);
+            int y = startY + row * ROW_H;
+            boolean active = path.equals(selectedPhoto);
+            boolean hovered = mouseXInListPlaceholder() && false;
+            if (active || hovered) {
+                ctx.fill(left + 15, y, left + 161, y + ROW_H - 1,
+                        active ? 0xFF59452F : 0xFF333B45);
+            }
+            text(ctx, trim(PhotoGallery.label(path), 21), left + 20, y + 5,
+                    active ? 0xFFFFE4B7 : 0xFFD0D4D9);
+        }
+
+        if (selectedPhoto != null) {
+            PhotoGallery.PhotoTexture photo = PhotoGallery.textureFor(client, selectedPhoto);
+            if (photo != null) {
+                int maxWidth = w - 214;
+                int maxHeight = h - 142;
+                float scale = Math.min(maxWidth / (float) photo.width(), maxHeight / (float) photo.height());
+                int drawWidth = Math.max(1, Math.round(photo.width() * scale));
+                int drawHeight = Math.max(1, Math.round(photo.height() * scale));
+                int drawX = left + 188 + (maxWidth - drawWidth) / 2;
+                int drawY = top + 91 + (maxHeight - drawHeight) / 2;
+                ctx.drawTexture(photo.id(), drawX, drawY, drawWidth, drawHeight,
+                        0, 0, photo.width(), photo.height(), photo.width(), photo.height());
+                ctx.drawBorder(drawX - 2, drawY - 2, drawWidth + 4, drawHeight + 4, 0xFFD0A36A);
+                text(ctx, PhotoGallery.label(selectedPhoto), left + 190, top + h - 46, 0xFFD0D4DA);
+            } else {
+                text(ctx, "Не удалось открыть изображение.", left + 198, top + 124, 0xFFCF9A8D);
+            }
+        }
+    }
+
+    private boolean mouseXInListPlaceholder() {
+        return false;
     }
 
     private void renderGrowth(DrawContext ctx, int w, int h) {
@@ -251,7 +331,7 @@ public final class AtlasScreen extends Screen {
 
     private String description(Identifier id) {
         String key = id.getPath().toLowerCase(Locale.ROOT);
-        if (key.contains("tyranno")) return "Крупный двуногий хищник с массивной головой и мощными челюстями. Один из самых опасных наземных видов.";
+        if (key.contains("tyranno")) return "Крупный двуногий хищник с массивной головой и мощными челюстями.";
         if (key.contains("triceratops")) return "Крупный травоядный динозавр с костяным воротником и тремя рогами на голове.";
         if (key.contains("raptor")) return "Подвижный небольшой хищник. Следи за дистанцией и не оставляй рядом мелкую добычу.";
         if (key.contains("stego")) return "Травоядный динозавр с пластинами на спине и шипами на хвосте.";
@@ -262,22 +342,7 @@ public final class AtlasScreen extends Screen {
         if (key.contains("ptera") || key.contains("quetza")) return "Летающее доисторическое животное. Учитывай высоту полёта и свободное пространство.";
         if (key.contains("mammoth")) return "Крупное древнее хоботное млекопитающее с длинной шерстью и бивнями.";
         if (key.contains("smilodon")) return "Саблезубый хищник с мощным телосложением и длинными верхними клыками.";
-        return "Доисторическое существо из Fossils and Archeology: Revival. Его модель и игровые особенности загружаются из оригинального мода.";
-    }
-
-    private String behaviour(Identifier id) {
-        String key = id.getPath().toLowerCase(Locale.ROOT);
-        if (key.contains("tyranno") || key.contains("raptor") || key.contains("spino")
-                || key.contains("smilodon") || key.contains("mosasaur")) {
-            return "Хищник. Не держи рядом потенциальную добычу; наблюдай за реакцией на других существ с безопасного расстояния.";
-        }
-        if (key.contains("triceratops") || key.contains("stego") || key.contains("brachio")
-                || key.contains("ankyl") || key.contains("mammoth")) {
-            return "Растительноядный вид. Обеспечь простор, подходящий корм и безопасное ограждение.";
-        }
-        if (key.contains("dodo")) return "Наземная нелетающая птица. Для наблюдения подойдёт спокойный открытый вольер.";
-        if (key.contains("ptera") || key.contains("quetza")) return "Летающее животное. Оставь достаточно пространства для полёта и посадки.";
-        return "Изучи реакцию животного на игрока и соседние виды в безопасной среде. Не делай выводов только по внешнему виду.";
+        return "Доисторическое существо из Fossils and Archeology: Revival. Игровые особенности загружаются из оригинального мода.";
     }
 
     private void text(DrawContext ctx, String value, int x, int y, int color) {
@@ -311,16 +376,37 @@ public final class AtlasScreen extends Screen {
         if (button != 0) return false;
         int w = panelW(), h = panelH();
 
-        if (mouseY >= top + 42 && mouseY <= top + 68
-                && mouseX >= left + 12 && mouseX <= left + w - 12) {
-            page = Math.min(3, (int) ((mouseX - left - 12) / 117));
-            scroll = 0;
-            search.setText("");
-            selectDefaults();
+        for (int i = 0; i < TABS.length; i++) {
+            int x = tabX(i);
+            if (mouseY >= top + 42 && mouseY <= top + 68
+                    && mouseX >= x && mouseX <= x + tabWidth()) {
+                page = i;
+                scroll = 0;
+                draggingPreview = false;
+                if (search != null) {
+                    search.setText("");
+                    search.setFocused(false);
+                }
+                selectDefaults();
+                return true;
+            }
+        }
+
+        if (page == 4 && mouseX >= left + 15 && mouseX <= left + 161
+                && mouseY >= top + 105 && mouseY <= top + h - 28) {
+            int row = (int) ((mouseY - (top + 105)) / ROW_H) + scroll;
+            List<Path> photos = PhotoGallery.getPhotos(client);
+            if (row >= 0 && row < photos.size()) selectedPhoto = photos.get(row);
             return true;
         }
 
-        if (page != 2 && mouseX >= left + 15 && mouseX <= left + 161
+        if ((page == 0 || page == 1) && mouseX >= left + w - 134 && mouseX <= left + w - 18
+                && mouseY >= top + 118 && mouseY <= top + h - 30) {
+            draggingPreview = true;
+            return true;
+        }
+
+        if (page != 2 && page != 4 && mouseX >= left + 15 && mouseX <= left + 161
                 && mouseY >= top + 105 && mouseY <= top + h - 28) {
             int row = (int) ((mouseY - (top + 105)) / ROW_H) + scroll;
             if (page == 3) {
@@ -342,9 +428,25 @@ public final class AtlasScreen extends Screen {
     }
 
     private void filter(List<Identifier> all) {
-        String query = search.getText().toLowerCase(Locale.ROOT).trim();
+        String query = search == null ? "" : search.getText().toLowerCase(Locale.ROOT).trim();
         if (!query.isEmpty()) all.removeIf(id -> !id.getPath().toLowerCase(Locale.ROOT).contains(query)
                 && !name(id).toLowerCase(Locale.ROOT).contains(query));
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+        if (draggingPreview && button == 0) {
+            previewYaw += (float) deltaX * 0.018F;
+            previewPitch = Math.max(-1.1F, Math.min(1.1F, previewPitch + (float) deltaY * 0.012F));
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == 0) draggingPreview = false;
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
