@@ -17,6 +17,8 @@ import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 
+import java.util.Optional;
+
 public final class FossilAtlas implements ModInitializer {
     public static final String MOD_ID = "fossil_atlas";
     public static final String FOSSIL_NAMESPACE = "fossil";
@@ -64,21 +66,24 @@ public final class FossilAtlas implements ModInitializer {
             return false;
         }
 
+        // Match the client's centre-screen ray. Testing only the bounding-box
+        // centre can reject large dinosaurs even when their near side is visible.
         Vec3d eye = player.getCameraPosVec(1.0F);
-        Vec3d targetCenter = target.getBoundingBox().getCenter();
-        if (eye.squaredDistanceTo(targetCenter) > PHOTO_DISTANCE * PHOTO_DISTANCE) {
-            return false;
-        }
-        BlockHitResult obstruction = player.getWorld().raycast(new RaycastContext(
-                eye, targetCenter,
+        Vec3d direction = player.getRotationVec(1.0F).normalize();
+        Vec3d end = eye.add(direction.multiply(PHOTO_DISTANCE));
+        BlockHitResult blockHit = player.getWorld().raycast(new RaycastContext(
+                eye, end,
                 RaycastContext.ShapeType.COLLIDER,
                 RaycastContext.FluidHandling.NONE,
                 player
         ));
+        if (blockHit.getType() != HitResult.Type.MISS) {
+            end = blockHit.getPos();
+        }
 
-        return obstruction.getType() == HitResult.Type.MISS
-                || eye.squaredDistanceTo(obstruction.getPos())
-                >= eye.squaredDistanceTo(targetCenter) - 0.25;
+        Optional<Vec3d> entityHit = target.getBoundingBox().expand(0.25).raycast(eye, end);
+        return entityHit.isPresent()
+                && eye.squaredDistanceTo(entityHit.get()) <= PHOTO_DISTANCE * PHOTO_DISTANCE;
     }
 
     public static boolean isFossilCreature(Entity entity) {
