@@ -7,6 +7,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemGroups;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Identifier;
@@ -19,12 +20,11 @@ public final class FossilAtlas implements ModInitializer {
     public void onInitialize() {
         FossilAtlasItems.register();
 
-        ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(entries -> {
-            entries.add(FossilAtlasItems.CAMERA);
-            entries.add(FossilAtlasItems.PHOTO_PAPER);
-        });
+        ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(entries ->
+                entries.add(FossilAtlasItems.CAMERA));
 
-        // The server consumes the paper. The client captures the actual screenshot.
+        // Paper is consumed on the server only after the client sends a successful
+        // entity interaction with the camera.
         UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
             if (world.isClient || !player.getStackInHand(hand).isOf(FossilAtlasItems.CAMERA)
                     || !isFossilCreature(entity)) {
@@ -32,7 +32,7 @@ public final class FossilAtlas implements ModInitializer {
             }
 
             if (!player.getAbilities().creativeMode && !hasPhotoPaper(player)) {
-                player.sendMessage(net.minecraft.text.Text.literal("Нужна фотобумага!"), true);
+                player.sendMessage(net.minecraft.text.Text.literal("Нужна обычная бумага!"), true);
                 return ActionResult.FAIL;
             }
 
@@ -51,7 +51,7 @@ public final class FossilAtlas implements ModInitializer {
 
     public static boolean hasPhotoPaper(PlayerEntity player) {
         for (int slot = 0; slot < player.getInventory().size(); slot++) {
-            if (player.getInventory().getStack(slot).isOf(FossilAtlasItems.PHOTO_PAPER)) {
+            if (player.getInventory().getStack(slot).isOf(Items.PAPER)) {
                 return true;
             }
         }
@@ -61,7 +61,7 @@ public final class FossilAtlas implements ModInitializer {
     private static void consumePhotoPaper(PlayerEntity player) {
         for (int slot = 0; slot < player.getInventory().size(); slot++) {
             ItemStack stack = player.getInventory().getStack(slot);
-            if (stack.isOf(FossilAtlasItems.PHOTO_PAPER)) {
+            if (stack.isOf(Items.PAPER)) {
                 stack.decrement(1);
                 player.getInventory().markDirty();
                 return;
