@@ -1,20 +1,28 @@
 package ru.klamzy.fossilatlas;
 
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemGroups;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
-import net.minecraft.util.ActionResult;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
 
 public final class FossilAtlas implements ModInitializer {
     public static final String MOD_ID = "fossil_atlas";
     public static final String FOSSIL_NAMESPACE = "fossil";
+    public static final double PHOTO_DISTANCE = 20.0;
+    public static final Identifier TAKE_PHOTO_PACKET =
+            new Identifier(MOD_ID, "take_photo");
 
     @Override
     public void onInitialize() {
@@ -23,24 +31,54 @@ public final class FossilAtlas implements ModInitializer {
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(entries ->
                 entries.add(FossilAtlasItems.CAMERA));
 
-        // Paper is consumed on the server only after the client sends a successful
-        // entity interaction with the camera.
-        UseEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
-            if (world.isClient || !player.getStackInHand(hand).isOf(FossilAtlasItems.CAMERA)
-                    || !isFossilCreature(entity)) {
-                return ActionResult.PASS;
-            }
+        ServerPlayNetworking.registerGlobalReceiver(TAKE_PHOTO_PACKET,
+                (server, player, handler, buf, responseSender) -> {
+                    int targetEntityId = buf.readVarInt();
+                    server.execute(() -> handlePhotoRequest(player, targetEntityId));
+                });
+    }
 
-            if (!player.getAbilities().creativeMode && !hasPhotoPaper(player)) {
-                player.sendMessage(net.minecraft.text.Text.literal("Нужна обычная бумага!"), true);
-                return ActionResult.FAIL;
-            }
+    private static void handlePhotoRequest(ServerPlayerEntity player, int targetEntityId) {
+        Entity target = player.getWorld().getEntityById(targetEntityId);
+        if (!isValidPhotoTarget(player, target)) {
+            player.sendMessage(Text.literal("Динозавр слишком далеко или закрыт препятствием."), true);
+            return;
+        }
 
-            if (!player.getAbilities().creativeMode) {
-                consumePhotoPaper(player);
-            }
-            return ActionResult.SUCCESS;
-        });
+        if (!player.getAbilities().creativeMode && !hasPhotoPaper(player)) {
+            player.sendMessage(Text.literal("Нужна обычная бумага!"), true);
+            return;
+        }
+
+        if (!player.getAbilities().creativeMode) {
+            consumePhotoPaper(player);
+        }
+        player.sendMessage(Text.literal("Фотография сохранена в Fossil Atlas."), true);
+    }
+
+    private static boolean isValidPhotoTarget(ServerPlayerEntity player, Entity target) {
+        boolean holdingCamera = player.getMainHandStack().isOf(FossilAtlasItems.CAMERA)
+                || player.getOffHandStack().isOf(FossilAtlasItems.CAMERA);
+        if (!holdingCamera || target == null || !isFossilCreature(target)
+                || target.getWorld() != player.getWorld()) {
+            return false;
+        }
+
+        Vec3d eye = player.getCameraPosVec(1.0F);
+        Vec3d targetCenter = target.getBoundingBox().getCenter();
+        if (eye.squaredDistanceTo(targetCenter) > PHOTO_DISTANCE * PHOTO_DISTANCE) {
+            return false;
+        }
+        BlockHitResult obstruction = player.getWorld().raycast(new RaycastContext(
+                eye, targetCenter,
+                RaycastContext.ShapeType.COLLIDER,
+                RaycastContext.FluidHandling.NONE,
+                player
+        ));
+
+        return obstruction.getType() == HitResult.Type.MISS
+                || eye.squaredDistanceTo(obstruction.getPos())
+                >= eye.squaredDistanceTo(targetCenter) - 0.25;
     }
 
     public static boolean isFossilCreature(Entity entity) {
