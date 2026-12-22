@@ -99,7 +99,7 @@ public final class AtlasScreen extends Screen {
         int found = client == null ? 0 : AtlasDiscovery.getDiscovered(client).size();
         text(ctx, "Открыто: " + found + " / " + creatureIds().size(), left + 14, top + h - 18, 0xFF9EA4AD);
         if (page == 4) {
-            text(ctx, "Для съёмки нужна обычная бумага из Minecraft",
+            text(ctx, "Удерживай ПКМ для зума · C — снимок на расстоянии до 20 блоков",
                     left + 210, top + h - 18, 0xFF9EA4AD);
         }
         super.render(ctx, mouseX, mouseY, delta);
@@ -235,7 +235,7 @@ public final class AtlasScreen extends Screen {
         if (photos.isEmpty()) {
             text(ctx, "Снимков пока нет", left + 21, startY + 5, 0xFFADB3BB);
             text(ctx, "Возьми фотоаппарат и обычную бумагу,", left + 198, top + 124, 0xFFD0D4DA);
-            text(ctx, "затем нажми ПКМ по динозавру.", left + 198, top + 140, 0xFFD0D4DA);
+            text(ctx, "Удерживай ПКМ для зума, нажми C для снимка.", left + 198, top + 140, 0xFFD0D4DA);
             text(ctx, "Снимки сохраняются в галерею автоматически.", left + 198, top + 170, 0xFF9EA4AD);
             return;
         }
