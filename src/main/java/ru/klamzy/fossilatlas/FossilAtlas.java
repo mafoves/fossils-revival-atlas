@@ -66,24 +66,35 @@ public final class FossilAtlas implements ModInitializer {
             return false;
         }
 
-        // Match the client's centre-screen ray. Testing only the bounding-box
-        // centre can reject large dinosaurs even when their near side is visible.
+        // The client has already selected the creature with its centre-screen ray.
+        // On the server, allow a little aiming movement between the key press and
+        // packet processing, but keep a forward-view cone and an unobstructed ray.
         Vec3d eye = player.getCameraPosVec(1.0F);
+        Vec3d toTarget = target.getBoundingBox().getCenter().subtract(eye);
+        double distanceSquared = toTarget.lengthSquared();
+        double maxDistance = PHOTO_DISTANCE + 2.0D;
+        if (distanceSquared < 0.01D || distanceSquared > maxDistance * maxDistance) {
+            return false;
+        }
+
         Vec3d direction = player.getRotationVec(1.0F).normalize();
-        Vec3d end = eye.add(direction.multiply(PHOTO_DISTANCE));
+        if (direction.dotProduct(toTarget.normalize()) < 0.70D) {
+            return false;
+        }
+
+        Vec3d end = eye.add(toTarget);
+        Optional<Vec3d> entityHit = target.getBoundingBox().expand(0.75D).raycast(eye, end);
+        if (entityHit.isEmpty()) return false;
+
         BlockHitResult blockHit = player.getWorld().raycast(new RaycastContext(
                 eye, end,
                 RaycastContext.ShapeType.COLLIDER,
                 RaycastContext.FluidHandling.NONE,
                 player
         ));
-        if (blockHit.getType() != HitResult.Type.MISS) {
-            end = blockHit.getPos();
-        }
-
-        Optional<Vec3d> entityHit = target.getBoundingBox().expand(0.25).raycast(eye, end);
-        return entityHit.isPresent()
-                && eye.squaredDistanceTo(entityHit.get()) <= PHOTO_DISTANCE * PHOTO_DISTANCE;
+        return blockHit.getType() == HitResult.Type.MISS
+                || eye.squaredDistanceTo(entityHit.get())
+                <= eye.squaredDistanceTo(blockHit.getPos()) + 0.01D;
     }
 
     public static boolean isFossilCreature(Entity entity) {
