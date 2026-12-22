@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,19 +62,30 @@ public final class PhotoGallery {
 
     public static List<Path> getPhotos(MinecraftClient client) {
         if (client == null) return List.of();
-        Path directory = photoDirectory();
-        if (!Files.isDirectory(directory)) return List.of();
 
-        try (Stream<Path> paths = Files.list(directory)) {
-            return paths.filter(Files::isRegularFile)
-                    .filter(path -> path.getFileName().toString().startsWith(PREFIX))
-                    .filter(path -> path.getFileName().toString().toLowerCase().endsWith(".png"))
-                    .sorted(Comparator.comparingLong(PhotoGallery::lastModified).reversed())
-                    .toList();
-        } catch (IOException | SecurityException exception) {
-            LOGGER.warn("Не удалось прочитать фотографии Fossil Atlas", exception);
-            return List.of();
+        // Read both the new gallery directory and the old screenshots directory
+        // so photos taken with the previous version remain visible.
+        List<Path> photos = new ArrayList<>();
+        List<Path> directories = List.of(
+                photoDirectory(),
+                client.runDirectory.toPath().resolve("screenshots")
+        );
+
+        for (Path directory : directories) {
+            if (!Files.isDirectory(directory)) continue;
+            try (Stream<Path> paths = Files.list(directory)) {
+                paths.filter(Files::isRegularFile)
+                        .filter(path -> path.getFileName().toString().startsWith(PREFIX))
+                        .filter(path -> path.getFileName().toString().toLowerCase().endsWith(".png"))
+                        .forEach(photos::add);
+            } catch (IOException | SecurityException exception) {
+                LOGGER.warn("Не удалось прочитать фотографии из {}", directory, exception);
+            }
         }
+
+        return photos.stream()
+                .sorted(Comparator.comparingLong(PhotoGallery::lastModified).reversed())
+                .toList();
     }
 
     private static Path photoDirectory() {
