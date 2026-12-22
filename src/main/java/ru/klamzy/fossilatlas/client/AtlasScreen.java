@@ -78,10 +78,10 @@ public final class AtlasScreen extends Screen {
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         ctx.fill(0, 0, width, height, 0xA9000000);
         int w = panelW(), h = panelH();
-        ctx.fill(left - 2, top - 2, left + w + 2, top + h + 2, 0xD0000000);
-        ctx.fill(left, top, left + w, top + h, 0xFF171A1F);
-        ctx.fill(left + 1, top + 1, left + w - 1, top + 34, 0xFF242A32);
-        ctx.fill(left, top, left + w, top + 3, 0xFFB88A4A);
+        fillRoundedRect(ctx, left - 2, top - 2, w + 4, h + 4, 7, 0xD0000000);
+        fillRoundedRect(ctx, left, top, w, h, 5, 0xFF171A1F);
+        fillRoundedTopRect(ctx, left + 1, top + 1, w - 2, 34, 5, 0xFF242A32);
+        fillRoundedTopRect(ctx, left, top, w, 7, 5, 0xFFB88A4A);
         text(ctx, "FOSSIL ATLAS", left + 15, top + 12, 0xFFF0D7AE);
         text(ctx, "ПОЛЕВОЙ СПРАВОЧНИК", left + 150, top + 14, 0xFF9BA1AA);
         text(ctx, "J / ESC", left + w - 58, top + 13, 0xFFD0B184);
@@ -119,10 +119,10 @@ public final class AtlasScreen extends Screen {
     private void renderQuestPanel(DrawContext ctx) {
         int x = (width - QUEST_W) / 2;
         int y = QUEST_TOP;
-        ctx.fill(x - 2, y - 2, x + QUEST_W + 2, y + QUEST_H + 2, 0xD0000000);
-        ctx.fill(x, y, x + QUEST_W, y + QUEST_H, 0xFF171A1F);
-        ctx.fill(x + 1, y + 1, x + QUEST_W - 1, y + 31, 0xFF242A32);
-        ctx.fill(x, y, x + QUEST_W, y + 3, 0xFFB88A4A);
+        fillRoundedRect(ctx, x - 2, y - 2, QUEST_W + 4, QUEST_H + 4, 7, 0xD0000000);
+        fillRoundedRect(ctx, x, y, QUEST_W, QUEST_H, 5, 0xFF171A1F);
+        fillRoundedTopRect(ctx, x + 1, y + 1, QUEST_W - 2, 31, 5, 0xFF242A32);
+        fillRoundedTopRect(ctx, x, y, QUEST_W, 7, 5, 0xFFB88A4A);
         text(ctx, "ПОЛЕВЫЕ ЗАДАНИЯ", x + 12, y + 10, 0xFFF0D7AE);
 
         List<AtlasQuests.Task> tasks = AtlasQuests.getTasks(client);
@@ -137,6 +137,35 @@ public final class AtlasScreen extends Screen {
             text(ctx, marker, x + 14, rowY, task.completed() ? 0xFF9DC18E : 0xFFC9AD82);
             text(ctx, task.title(), x + 31, rowY, color);
             rowY += 27;
+        }
+    }
+
+    private void fillRoundedRect(DrawContext ctx, int x, int y, int w, int h, int radius, int color) {
+        if (w <= 0 || h <= 0) return;
+        int r = Math.max(0, Math.min(radius, Math.min(w / 2, h / 2)));
+        for (int row = 0; row < h; row++) {
+            int inset = 0;
+            if (r > 0 && row < r) {
+                double dy = r - row - 0.5D;
+                inset = r - (int) Math.floor(Math.sqrt(r * r - dy * dy));
+            } else if (r > 0 && row >= h - r) {
+                double dy = row - (h - r) + 0.5D;
+                inset = r - (int) Math.floor(Math.sqrt(r * r - dy * dy));
+            }
+            ctx.fill(x + inset, y + row, x + w - inset, y + row + 1, color);
+        }
+    }
+
+    private void fillRoundedTopRect(DrawContext ctx, int x, int y, int w, int h, int radius, int color) {
+        if (w <= 0 || h <= 0) return;
+        int r = Math.max(0, Math.min(radius, Math.min(w / 2, h)));
+        for (int row = 0; row < h; row++) {
+            int inset = 0;
+            if (r > 0 && row < r) {
+                double dy = r - row - 0.5D;
+                inset = r - (int) Math.floor(Math.sqrt(r * r - dy * dy));
+            }
+            ctx.fill(x + inset, y + row, x + w - inset, y + row + 1, color);
         }
     }
 
