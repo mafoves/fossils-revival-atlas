@@ -30,7 +30,6 @@ public final class FossilAtlasClient implements ClientModInitializer {
     private static final Identifier SPYGLASS_SCOPE =
             new Identifier("minecraft", "textures/misc/spyglass_scope.png");
     private static long lastPhotoTime;
-    private static boolean wasCDown;
 
     @Override
     public void onInitializeClient() {
@@ -40,6 +39,8 @@ public final class FossilAtlasClient implements ClientModInitializer {
                 GLFW.GLFW_KEY_J,
                 "category.fossil_atlas"
         ));
+
+        CameraZoomState.reset();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             AtlasDiscovery.scanNearby(client);
@@ -54,33 +55,22 @@ public final class FossilAtlasClient implements ClientModInitializer {
                 }
             }
 
-            // Poll the actual GLFW device state instead of routing mouse buttons
-            // through Minecraft KeyBinding. This avoids other mods/input mappings
-            // swallowing the right mouse button before our zoom handler sees it.
-            boolean focused = client.getWindow() != null && GLFW.glfwGetWindowAttrib(client.getWindow().getHandle(), GLFW.GLFW_FOCUSED) == GLFW.GLFW_TRUE;
-            long handle = focused ? client.getWindow().getHandle() : 0L;
-            boolean rightMouseDown = handle != 0L
-                    && GLFW.glfwGetMouseButton(handle, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
-            boolean cDown = handle != 0L
-                    && GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_C) == GLFW.GLFW_PRESS;
+            boolean focused = client.getWindow() != null
+                    && GLFW.glfwGetWindowAttrib(
+                    client.getWindow().getHandle(), GLFW.GLFW_FOCUSED) == GLFW.GLFW_TRUE;
 
             boolean hasCamera = client.player != null
                     && (client.player.getMainHandStack().isOf(FossilAtlasItems.CAMERA)
                     || client.player.getOffHandStack().isOf(FossilAtlasItems.CAMERA));
 
-            CameraZoomState.setZooming(
-                    rightMouseDown && hasCamera && client.currentScreen == null
-            );
-
-            // Rising-edge detection guarantees one photo per physical C press.
-            if (cDown && !wasCDown && client.currentScreen == null) {
-                if (hasCamera) {
-                    takePhoto(client);
-                } else if (client.player != null) {
-                    client.player.sendMessage(Text.literal("Возьми фотоаппарат в руку!"), true);
-                }
+            if (!focused) {
+                CameraZoomState.setRightMouseDown(false);
             }
-            wasCDown = cDown;
+
+            CameraZoomState.setZooming(
+                    focused && CameraZoomState.isRightMouseDown()
+                            && hasCamera && client.currentScreen == null
+            );
         });
 
         HudRenderCallback.EVENT.register((drawContext, tickDelta) -> {
@@ -96,10 +86,25 @@ public final class FossilAtlasClient implements ClientModInitializer {
         });
     }
 
-    private static void takePhoto(MinecraftClient client) {
+    /**
+     * Called by the Keyboard input mixin on the initial C key-down event.
+     * Using the input callback avoids polling GLFW once per client tick.
+     */
+    public static void handlePhotoKey(MinecraftClient client) {
         if (client == null || client.player == null || client.world == null
                 || client.currentScreen != null) return;
 
+        boolean hasCamera = client.player.getMainHandStack().isOf(FossilAtlasItems.CAMERA)
+                || client.player.getOffHandStack().isOf(FossilAtlasItems.CAMERA);
+        if (!hasCamera) {
+            client.player.sendMessage(Text.literal("Возьми фотоаппарат в руку!"), true);
+            return;
+        }
+
+        takePhoto(client);
+    }
+
+    private static void takePhoto(MinecraftClient client) {
         long now = System.currentTimeMillis();
         if (now - lastPhotoTime < PHOTO_COOLDOWN_MS) return;
 
@@ -116,7 +121,8 @@ public final class FossilAtlasClient implements ClientModInitializer {
         }
 
         if (!PhotoGallery.capture(client, target)) {
-            client.player.sendMessage(Text.literal("Не удалось сохранить снимок. Проверь журнал игры."), true);
+            client.player.sendMessage(
+                    Text.literal("Не удалось сохранить снимок. Проверь журнал игры."), true);
             return;
         }
 
@@ -154,7 +160,8 @@ public final class FossilAtlasClient implements ClientModInitializer {
         LivingEntity bestTarget = null;
         double bestDistance = Double.MAX_VALUE;
         for (Entity entity : client.world.getOtherEntities(client.player, searchArea)) {
-            if (!(entity instanceof LivingEntity living) || !FossilAtlas.isFossilCreature(entity)) {
+            if (!(entity instanceof LivingEntity living)
+                    || !FossilAtlas.isFossilCreature(entity)) {
                 continue;
             }
 
