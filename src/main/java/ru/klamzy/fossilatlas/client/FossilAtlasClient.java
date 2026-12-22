@@ -25,6 +25,7 @@ import ru.klamzy.fossilatlas.FossilAtlasItems;
 import java.util.Optional;
 
 public final class FossilAtlasClient implements ClientModInitializer {
+    public static final String FOSSIL_NAMESPACE = "fossil";
     private static final long PHOTO_COOLDOWN_MS = 650L;
     private static final Identifier SPYGLASS_SCOPE =
             new Identifier("minecraft", "textures/misc/spyglass_scope.png");
@@ -56,7 +57,7 @@ public final class FossilAtlasClient implements ClientModInitializer {
             // Poll the actual GLFW device state instead of routing mouse buttons
             // through Minecraft KeyBinding. This avoids other mods/input mappings
             // swallowing the right mouse button before our zoom handler sees it.
-            boolean focused = client.getWindow() != null && client.getWindow().isWindowFocused();
+            boolean focused = client.getWindow() != null && GLFW.glfwGetWindowAttrib(client.getWindow().getHandle(), GLFW.GLFW_FOCUSED) == GLFW.GLFW_TRUE;
             long handle = focused ? client.getWindow().getHandle() : 0L;
             boolean rightMouseDown = handle != 0L
                     && GLFW.glfwGetMouseButton(handle, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
