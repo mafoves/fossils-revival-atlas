@@ -45,7 +45,7 @@ GitHub Actions собирает мод при push в main и при pull reques
 
 ## Установка
 
-Помести `fossil-atlas-0.3.0.jar` в папку `mods` Fabric 1.20.1 рядом с оригинальным Fossils and Archeology: Revival и его обязательными библиотеками.
+Помести `fossil-atlas-0.3.2.jar` в папку `mods` Fabric 1.20.1 рядом с оригинальным Fossils and Archeology: Revival и его обязательными библиотеками.
 
 ## Примечание
 
