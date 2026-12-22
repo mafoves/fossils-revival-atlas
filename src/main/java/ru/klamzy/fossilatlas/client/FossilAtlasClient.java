@@ -25,11 +25,11 @@ import ru.klamzy.fossilatlas.FossilAtlasItems;
 import java.util.Optional;
 
 public final class FossilAtlasClient implements ClientModInitializer {
-    public static final String FOSSIL_NAMESPACE = "fossil";
     private static final long PHOTO_COOLDOWN_MS = 650L;
     private static final Identifier SPYGLASS_SCOPE =
             new Identifier("minecraft", "textures/misc/spyglass_scope.png");
     private static long lastPhotoTime;
+    private static boolean wasCDown;
 
     @Override
     public void onInitializeClient() {
@@ -37,22 +37,6 @@ public final class FossilAtlasClient implements ClientModInitializer {
                 "key.fossil_atlas.open",
                 InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_J,
-                "category.fossil_atlas"
-        ));
-
-        KeyBinding takePhotoKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.fossil_atlas.take_photo",
-                InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_C,
-                "category.fossil_atlas"
-        ));
-
-        // Right mouse is only read as an input state. The camera itself is a normal
-        // Item, so vanilla's special SpyglassItem hand renderer never hides its model.
-        KeyBinding zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.fossil_atlas.zoom",
-                InputUtil.Type.MOUSE,
-                GLFW.GLFW_MOUSE_BUTTON_RIGHT,
                 "category.fossil_atlas"
         ));
 
@@ -69,16 +53,33 @@ public final class FossilAtlasClient implements ClientModInitializer {
                 }
             }
 
-            while (takePhotoKey.wasPressed()) {
-                takePhoto(client);
-            }
+            // Poll the actual GLFW device state instead of routing mouse buttons
+            // through Minecraft KeyBinding. This avoids other mods/input mappings
+            // swallowing the right mouse button before our zoom handler sees it.
+            boolean focused = client.getWindow() != null && client.getWindow().isWindowFocused();
+            long handle = focused ? client.getWindow().getHandle() : 0L;
+            boolean rightMouseDown = handle != 0L
+                    && GLFW.glfwGetMouseButton(handle, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
+            boolean cDown = handle != 0L
+                    && GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_C) == GLFW.GLFW_PRESS;
 
             boolean hasCamera = client.player != null
                     && (client.player.getMainHandStack().isOf(FossilAtlasItems.CAMERA)
                     || client.player.getOffHandStack().isOf(FossilAtlasItems.CAMERA));
+
             CameraZoomState.setZooming(
-                    zoomKey.isPressed() && hasCamera && client.currentScreen == null
+                    rightMouseDown && hasCamera && client.currentScreen == null
             );
+
+            // Rising-edge detection guarantees one photo per physical C press.
+            if (cDown && !wasCDown && client.currentScreen == null) {
+                if (hasCamera) {
+                    takePhoto(client);
+                } else if (client.player != null) {
+                    client.player.sendMessage(Text.literal("Возьми фотоаппарат в руку!"), true);
+                }
+            }
+            wasCDown = cDown;
         });
 
         HudRenderCallback.EVENT.register((drawContext, tickDelta) -> {
@@ -98,10 +99,6 @@ public final class FossilAtlasClient implements ClientModInitializer {
         if (client == null || client.player == null || client.world == null
                 || client.currentScreen != null) return;
 
-        boolean holdingCamera = client.player.getMainHandStack().isOf(FossilAtlasItems.CAMERA)
-                || client.player.getOffHandStack().isOf(FossilAtlasItems.CAMERA);
-        if (!holdingCamera) return;
-
         long now = System.currentTimeMillis();
         if (now - lastPhotoTime < PHOTO_COOLDOWN_MS) return;
 
@@ -118,7 +115,7 @@ public final class FossilAtlasClient implements ClientModInitializer {
         }
 
         if (!PhotoGallery.capture(client, target)) {
-            client.player.sendMessage(Text.literal("Не удалось сохранить снимок."), true);
+            client.player.sendMessage(Text.literal("Не удалось сохранить снимок. Проверь журнал игры."), true);
             return;
         }
 
