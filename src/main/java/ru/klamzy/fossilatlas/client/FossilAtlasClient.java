@@ -77,6 +77,16 @@ public final class FossilAtlasClient implements ClientModInitializer {
         });
 
         HudRenderCallback.EVENT.register((drawContext, tickDelta) -> {
+            MinecraftClient game = MinecraftClient.getInstance();
+
+            // The quest tracker belongs to the in-game HUD, not the J-key atlas.
+            // Keep it visible throughout a world session, including while using
+            // vanilla inventory screens, but never draw it over the atlas itself.
+            if (game.player != null && game.world != null
+                    && !(game.currentScreen instanceof AtlasScreen)) {
+                AtlasQuestHud.render(game, drawContext);
+            }
+
             if (!CameraZoomState.isZooming()) return;
 
             int width = drawContext.getScaledWindowWidth();
