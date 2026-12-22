@@ -3,6 +3,7 @@ package ru.klamzy.fossilatlas.client;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.MinecraftClient;
@@ -11,7 +12,7 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Box;
@@ -26,6 +27,8 @@ import java.util.Optional;
 public final class FossilAtlasClient implements ClientModInitializer {
     public static final String FOSSIL_NAMESPACE = "fossil";
     private static final long PHOTO_COOLDOWN_MS = 650L;
+    private static final Identifier SPYGLASS_SCOPE =
+            new Identifier("minecraft", "textures/misc/spyglass_scope.png");
     private static long lastPhotoTime;
 
     @Override
@@ -44,8 +47,18 @@ public final class FossilAtlasClient implements ClientModInitializer {
                 "category.fossil_atlas"
         ));
 
+        // Right mouse is only read as an input state. The camera itself is a normal
+        // Item, so vanilla's special SpyglassItem hand renderer never hides its model.
+        KeyBinding zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.fossil_atlas.zoom",
+                InputUtil.Type.MOUSE,
+                GLFW.GLFW_MOUSE_BUTTON_RIGHT,
+                "category.fossil_atlas"
+        ));
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             AtlasDiscovery.scanNearby(client);
+
             while (atlasKey.wasPressed()) {
                 if (client.currentScreen instanceof AtlasScreen screen) {
                     if (!screen.isSearchFocused()) {
@@ -59,6 +72,25 @@ public final class FossilAtlasClient implements ClientModInitializer {
             while (takePhotoKey.wasPressed()) {
                 takePhoto(client);
             }
+
+            boolean hasCamera = client.player != null
+                    && (client.player.getMainHandStack().isOf(FossilAtlasItems.CAMERA)
+                    || client.player.getOffHandStack().isOf(FossilAtlasItems.CAMERA));
+            CameraZoomState.setZooming(
+                    zoomKey.isPressed() && hasCamera && client.currentScreen == null
+            );
+        });
+
+        HudRenderCallback.EVENT.register((drawContext, tickDelta) -> {
+            if (!CameraZoomState.isZooming()) return;
+
+            int width = drawContext.getScaledWindowWidth();
+            int height = drawContext.getScaledWindowHeight();
+            drawContext.drawTexture(
+                    SPYGLASS_SCOPE,
+                    0, 0, width, height,
+                    0.0F, 0.0F, 256, 256, 256, 256
+            );
         });
     }
 
