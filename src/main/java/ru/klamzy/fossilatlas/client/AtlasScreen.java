@@ -11,6 +11,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.recipe.Ingredient;
 import net.minecraft.recipe.Recipe;
+import net.minecraft.recipe.ShapedRecipe;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -26,6 +27,9 @@ import java.util.Set;
 public final class AtlasScreen extends Screen {
     private static final int PANEL_W = 650;
     private static final int PANEL_H = 390;
+    private static final int QUEST_W = 352;
+    private static final int QUEST_H = 166;
+    private static final int QUEST_TOP = 8;
     private static final int ROW_H = 18;
     private static final String[] TABS = {"Существа", "Открытия", "Выращивание", "Рецепты", "Фотографии"};
 
@@ -50,7 +54,10 @@ public final class AtlasScreen extends Screen {
     @Override
     protected void init() {
         left = (width - Math.min(PANEL_W, width - 18)) / 2;
-        top = (height - Math.min(PANEL_H, height - 18)) / 2;
+        int contentTop = QUEST_TOP + QUEST_H + 8;
+        int availableHeight = Math.max(180, height - contentTop - 8);
+        int actualPanelHeight = Math.min(PANEL_H, availableHeight);
+        top = contentTop + (availableHeight - actualPanelHeight) / 2;
         search = new TextFieldWidget(textRenderer, left + 13, top + 81, 146, 19, Text.literal("Поиск"));
         search.setMaxLength(48);
         search.setPlaceholder(Text.literal("Поиск..."));
@@ -59,7 +66,10 @@ public final class AtlasScreen extends Screen {
     }
 
     private int panelW() { return Math.min(PANEL_W, width - 18); }
-    private int panelH() { return Math.min(PANEL_H, height - 18); }
+    private int panelH() {
+        int contentTop = QUEST_TOP + QUEST_H + 8;
+        return Math.min(PANEL_H, Math.max(180, height - contentTop - 8));
+    }
     private int tabWidth() { return Math.max(72, (panelW() - 24 - (TABS.length - 1) * 5) / TABS.length); }
     private int tabX(int index) { return left + 12 + index * (tabWidth() + 5); }
     public boolean isSearchFocused() { return search != null && search.isFocused(); }
@@ -102,7 +112,32 @@ public final class AtlasScreen extends Screen {
             text(ctx, "Удерживай ПКМ для зума · C — снимок на расстоянии до 20 блоков",
                     left + 210, top + h - 18, 0xFF9EA4AD);
         }
+        renderQuestPanel(ctx);
         super.render(ctx, mouseX, mouseY, delta);
+    }
+
+    private void renderQuestPanel(DrawContext ctx) {
+        int x = (width - QUEST_W) / 2;
+        int y = QUEST_TOP;
+        ctx.fill(x - 2, y - 2, x + QUEST_W + 2, y + QUEST_H + 2, 0xD0000000);
+        ctx.fill(x, y, x + QUEST_W, y + QUEST_H, 0xFF171A1F);
+        ctx.fill(x + 1, y + 1, x + QUEST_W - 1, y + 31, 0xFF242A32);
+        ctx.fill(x, y, x + QUEST_W, y + 3, 0xFFB88A4A);
+        text(ctx, "ПОЛЕВЫЕ ЗАДАНИЯ", x + 12, y + 10, 0xFFF0D7AE);
+
+        List<AtlasQuests.Task> tasks = AtlasQuests.getTasks(client);
+        int completed = AtlasQuests.completedCount(client);
+        text(ctx, "Выполнено: " + completed + " / " + tasks.size(),
+                x + QUEST_W - 105, y + 10, 0xFFBFC4CB);
+
+        int rowY = y + 43;
+        for (AtlasQuests.Task task : tasks) {
+            int color = task.completed() ? 0xFF9DC18E : 0xFFD0D4DA;
+            String marker = task.completed() ? "✓" : "□";
+            text(ctx, marker, x + 14, rowY, task.completed() ? 0xFF9DC18E : 0xFFC9AD82);
+            text(ctx, task.title(), x + 31, rowY, color);
+            rowY += 27;
+        }
     }
 
     private void renderList(DrawContext ctx, int mouseX, int mouseY, int panelH) {
@@ -204,18 +239,53 @@ public final class AtlasScreen extends Screen {
         Recipe<?> recipe = client.world.getRecipeManager().get(selectedRecipe).orElse(null);
         if (recipe == null) return;
         ItemStack output = recipe.getOutput(client.world.getRegistryManager());
-        text(ctx, "РЕЗУЛЬТАТ", left + 190, top + 90, 0xFFC9AD82);
-        ctx.drawItem(output, left + 190, top + 108);
-        text(ctx, output.getCount() + " × " + output.getName().getString(), left + 218, top + 113, 0xFFE7E0D4);
-        text(ctx, "ИНГРЕДИЕНТЫ", left + 190, top + 150, 0xFFC9AD82);
-        int y = top + 170;
-        for (Ingredient ingredient : recipe.getIngredients()) {
-            ItemStack[] variants = ingredient.getMatchingStacks();
-            String label = variants.length == 0 ? "Специальный ингредиент" : variants[0].getName().getString();
-            text(ctx, "• " + trim(label, 32), left + 194, y, 0xFFD0D4DA);
-            y += 16;
-            if (y > top + h - 42) break;
+
+        text(ctx, "ИНГРЕДИЕНТЫ", left + 190, top + 91, 0xFFC9AD82);
+        int gridX = left + 370;
+        int gridY = top + 111;
+        int slotSize = 24;
+        int recipeWidth = 3;
+        int recipeHeight = 3;
+        if (recipe instanceof ShapedRecipe shaped) {
+            recipeWidth = Math.max(1, Math.min(3, shaped.getWidth()));
+            recipeHeight = Math.max(1, Math.min(3, shaped.getHeight()));
         }
+        int offsetX = (3 - recipeWidth) / 2;
+        int offsetY = (3 - recipeHeight) / 2;
+        List<Ingredient> ingredients = recipe.getIngredients();
+
+        for (int slot = 0; slot < 9; slot++) {
+            int col = slot % 3;
+            int row = slot / 3;
+            int slotX = gridX + col * slotSize;
+            int slotY = gridY + row * slotSize;
+            drawRecipeSlot(ctx, slotX, slotY, ItemStack.EMPTY);
+        }
+
+        for (int index = 0; index < ingredients.size() && index < recipeWidth * recipeHeight; index++) {
+            Ingredient ingredient = ingredients.get(index);
+            ItemStack[] variants = ingredient.getMatchingStacks();
+            if (variants.length == 0) continue;
+            int col = offsetX + index % recipeWidth;
+            int row = offsetY + index / recipeWidth;
+            int slotX = gridX + col * slotSize;
+            int slotY = gridY + row * slotSize;
+            drawRecipeSlot(ctx, slotX, slotY, variants[0]);
+        }
+
+        int resultY = gridY + slotSize * 3 + 15;
+        ctx.drawCenteredTextWithShadow(textRenderer, "↓", gridX + slotSize * 3 / 2, resultY - 5, 0xFFC9AD82);
+        ctx.drawCenteredTextWithShadow(textRenderer, "РЕЗУЛЬТАТ", gridX + slotSize * 3 / 2, resultY + 8, 0xFFC9AD82);
+        drawRecipeSlot(ctx, gridX + slotSize + 12, resultY + 23, output);
+        text(ctx, output.getCount() + " × " + output.getName().getString(),
+                gridX + slotSize * 2 + 20, resultY + 28, 0xFFE7E0D4);
+    }
+
+    private void drawRecipeSlot(DrawContext ctx, int x, int y, ItemStack stack) {
+        ctx.fill(x, y, x + 22, y + 22, 0xFF111419);
+        ctx.fill(x + 1, y + 1, x + 21, y + 21, 0xFF3A414A);
+        if (!stack.isEmpty()) ctx.drawItem(stack, x + 3, y + 3);
+    }
     }
 
     private void renderGallery(DrawContext ctx, int w, int h) {
@@ -257,16 +327,34 @@ public final class AtlasScreen extends Screen {
             PhotoGallery.PhotoTexture photo = PhotoGallery.textureFor(client, selectedPhoto);
             if (photo != null) {
                 int maxWidth = w - 214;
-                int maxHeight = h - 142;
+                int maxHeight = Math.max(54, h - 230);
                 float scale = Math.min(maxWidth / (float) photo.width(), maxHeight / (float) photo.height());
                 int drawWidth = Math.max(1, Math.round(photo.width() * scale));
                 int drawHeight = Math.max(1, Math.round(photo.height() * scale));
                 int drawX = left + 188 + (maxWidth - drawWidth) / 2;
-                int drawY = top + 91 + (maxHeight - drawHeight) / 2;
+                int drawY = top + 88 + (maxHeight - drawHeight) / 2;
                 ctx.drawTexture(photo.id(), drawX, drawY, drawWidth, drawHeight,
                         0, 0, photo.width(), photo.height(), photo.width(), photo.height());
                 ctx.drawBorder(drawX - 2, drawY - 2, drawWidth + 4, drawHeight + 4, 0xFFD0A36A);
-                text(ctx, PhotoGallery.label(selectedPhoto), left + 190, top + h - 46, 0xFFD0D4DA);
+
+                int titleY = top + 91 + maxHeight + 5;
+                text(ctx, PhotoGallery.label(selectedPhoto), left + 190, titleY, 0xFFF0D7AE);
+                Identifier photographedSpecies = PhotoGallery.speciesId(selectedPhoto);
+                if (photographedSpecies != null) {
+                    int headerY = titleY + 16;
+                    text(ctx, "СТАТИСТИКА ВИДА", left + 190, headerY, 0xFFC9AD82);
+                    List<String> stats = CreatureStats.lines(photographedSpecies);
+                    int statsY = headerY + 15;
+                    int columnGap = 218;
+                    for (int i = 0; i < stats.size() && i < 10; i++) {
+                        int column = i / 5;
+                        int row = i % 5;
+                        text(ctx, trim(stats.get(i), 34), left + 190 + column * columnGap,
+                                statsY + row * 12, 0xFFD0D4DA);
+                    }
+                } else {
+                    text(ctx, "Вид этого снимка не определён.", left + 190, titleY + 18, 0xFF9EA4AD);
+                }
             } else {
                 text(ctx, "Не удалось открыть изображение.", left + 198, top + 124, 0xFFCF9A8D);
             }
@@ -311,7 +399,8 @@ public final class AtlasScreen extends Screen {
     private List<Identifier> recipes() {
         if (client == null || client.world == null) return List.of();
         return client.world.getRecipeManager().values().stream()
-                .filter(recipe -> "fossil".equals(recipe.getId().getNamespace()))
+                .filter(recipe -> "fossil".equals(recipe.getId().getNamespace())
+                        || "fossil_atlas".equals(recipe.getId().getNamespace()))
                 .map(Recipe::getId).sorted().toList();
     }
 
