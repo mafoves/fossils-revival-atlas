@@ -57,15 +57,18 @@ public final class FossilAtlas implements ModInitializer {
     }
 
     private static boolean isValidPhotoTarget(ServerPlayerEntity player, Entity target) {
-        if (target == null || !isFossilCreature(target) || target.getWorld() != player.getWorld()) {
-            return false;
-        }
-        if (player.squaredDistanceTo(target) > PHOTO_DISTANCE * PHOTO_DISTANCE) {
+        boolean holdingCamera = player.getMainHandStack().isOf(FossilAtlasItems.CAMERA)
+                || player.getOffHandStack().isOf(FossilAtlasItems.CAMERA);
+        if (!holdingCamera || target == null || !isFossilCreature(target)
+                || target.getWorld() != player.getWorld()) {
             return false;
         }
 
         Vec3d eye = player.getCameraPosVec(1.0F);
         Vec3d targetCenter = target.getBoundingBox().getCenter();
+        if (eye.squaredDistanceTo(targetCenter) > PHOTO_DISTANCE * PHOTO_DISTANCE) {
+            return false;
+        }
         BlockHitResult obstruction = player.getWorld().raycast(new RaycastContext(
                 eye, targetCenter,
                 RaycastContext.ShapeType.COLLIDER,
