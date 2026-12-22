@@ -348,13 +348,13 @@ public final class AtlasScreen extends Screen {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
         if (page != 2 && mouseX >= left + 12 && mouseX <= left + 164
                 && mouseY >= top + 100 && mouseY <= top + panelH() - 25) {
-            scroll = Math.max(0, scroll + (verticalAmount > 0 ? -3 : 3));
+            scroll = Math.max(0, scroll + (amount > 0 ? -3 : 3));
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+        return super.mouseScrolled(mouseX, mouseY, amount);
     }
 
     @Override
