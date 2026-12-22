@@ -1,6 +1,7 @@
 {
   "key.fossil_atlas.open": "Открыть Fossil Atlas",
   "key.fossil_atlas.take_photo": "Сделать снимок",
+  "key.fossil_atlas.zoom": "Приблизить фотоаппарат",
   "category.fossil_atlas": "Fossil Atlas",
   "item.fossil_atlas.camera": "Фотоаппарат палеонтолога"
 }
