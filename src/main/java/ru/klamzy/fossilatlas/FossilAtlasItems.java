@@ -9,7 +9,7 @@ public final class FossilAtlasItems {
     public static final Item CAMERA = Registry.register(
             Registries.ITEM,
             new Identifier(FossilAtlas.MOD_ID, "camera"),
-            new Item(new Item.Settings().maxCount(1))
+            new CameraItem(new Item.Settings().maxCount(1))
     );
 
     private FossilAtlasItems() {}
